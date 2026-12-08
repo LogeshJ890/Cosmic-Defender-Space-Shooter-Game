@@ -1,34 +1,601 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cosmic Defender</title>
-<style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle at top,#172554,#050817 65%);color:#eef4ff;font:15px system-ui}.wrap{width:min(94vw,820px)}header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}h1{font-size:clamp(18px,4vw,26px);letter-spacing:.12em;margin:0}.stats{display:flex;gap:14px;color:#b9c9ee;font-weight:700}.stats b{color:white}.box{position:relative;border:1px solid #40517c;border-radius:16px;overflow:hidden;box-shadow:0 20px 60px #0009}canvas{width:100%;height:auto;display:block;aspect-ratio:800/560;touch-action:none}.overlay{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;background:#030817bd;backdrop-filter:blur(5px)}.panel{max-width:430px}.panel h2{font-size:clamp(28px,6vw,44px);margin:0 0 8px;letter-spacing:.08em}.panel p{color:#c4d0ec;line-height:1.5}button{border:0;border-radius:30px;padding:12px 24px;font-weight:900;background:linear-gradient(90deg,#67e8f9,#a5b4fc);cursor:pointer}.hint{text-align:center;color:#91a3c9;font-size:12px}.mobile{display:none;gap:10px;margin-top:10px}.mobile button{flex:1;background:#18264b;color:white;border:1px solid #435a91;touch-action:none}@media(pointer:coarse){.mobile{display:flex}.hint{display:none}}
-</style></head><body><main class="wrap"><header><h1>✦ COSMIC DEFENDER</h1><div class="stats"><span>SCORE <b id="score">0</b></span><span>LIVES <b id="lives">3</b></span><span>WAVE <b id="wave">1</b></span></div></header>
-<div class="box"><canvas id="game" width="800" height="560"></canvas><div class="overlay" id="overlay"><div class="panel"><h2 id="title">READY, PILOT?</h2><p id="msg">Defend the galaxy! Blast asteroids and enemy ships, collect power-ups, and survive as long as you can.</p><button id="start">START GAME</button></div></div></div>
-<div class="mobile"><button id="left">◀ LEFT</button><button id="fire">FIRE ✦</button><button id="right">RIGHT ▶</button></div><p class="hint">Move: ← → or A / D &nbsp; • &nbsp; Shoot: SPACE &nbsp; • &nbsp; Pause: P</p></main>
-<script>
-(()=>{const c=document.querySelector('canvas'),x=c.getContext('2d'),$=id=>document.getElementById(id),W=800,H=560,R=(a,b)=>Math.random()*(b-a)+a;
-let p,shots,foes,fx,stars,score,lives,wave,frame,run=false,pause=false,keys={},touch={left:false,right:false,fire:false},spawn=0;
-function reset(){p={x:400,y:495,cd:0,shield:0,rapid:0};shots=[];foes=[];fx=[];stars=Array.from({length:110},()=>({x:R(0,W),y:R(0,H),s:R(.5,2),v:R(.5,2)}));score=0;lives=3;wave=1;frame=0;spawn=0;hud()}
-function hud(){$('score').textContent=score;$('lives').textContent='♥ '.repeat(Math.max(0,lives))||'0';$('wave').textContent=wave}
-function burst(a,b,col,n=14){for(let i=0;i<n;i++){let t=R(0,7),v=R(1,4);fx.push({x:a,y:b,vx:Math.cos(t)*v,vy:Math.sin(t)*v,l:R(15,35),col})}}
-function enemy(){let ship=Math.random()<.22;foes.push({x:R(25,775),y:-30,r:ship?18:R(15,26),ship,hp:ship?2:1,v:R(1,2)+wave*.17,phase:R(0,7),shot:R(80,150)})}
-function fire(){if(p.cd>0)return;shots.push({x:p.x,y:p.y-23,v:9,good:true});if(p.rapid>0){shots.push({x:p.x-12,y:p.y-10,v:9,good:true},{x:p.x+12,y:p.y-10,v:9,good:true})}p.cd=p.rapid?8:15}
-function end(){run=false;$('title').textContent='MISSION OVER';$('msg').innerHTML=`Final score: <b>${score}</b><br>Wave reached: <b>${wave}</b><br>Ready for another run?`;$('start').textContent='PLAY AGAIN';$('overlay').style.display='grid'}
-function update(){frame++;stars.forEach(s=>{s.y+=s.v+wave*.04;if(s.y>H){s.y=0;s.x=R(0,W)}});if(keys.ArrowLeft||keys.a||touch.left)p.x-=6;if(keys.ArrowRight||keys.d||touch.right)p.x+=6;p.x=Math.max(22,Math.min(778,p.x));if(keys[' ']||touch.fire)fire();if(p.cd)p.cd--;if(p.shield)p.shield--;if(p.rapid)p.rapid--;
-if(--spawn<=0){enemy();spawn=Math.max(22,70-wave*4)}
-shots.forEach(b=>b.y-=b.v);foes.forEach(e=>{e.y+=e.v;e.x+=Math.sin(frame*.025+e.phase)*(e.ship?1.5:.6);if(e.ship&&--e.shot<=0){shots.push({x:e.x,y:e.y+15,v:-4,good:false});e.shot=R(100,160)}if(e.y>H+25){e.dead=true;if(e.ship)lives--}});
-shots.forEach(b=>{if(b.good)foes.forEach(e=>{if(!e.dead&&Math.hypot(b.x-e.x,b.y-e.y)<e.r+4){b.dead=true;if(--e.hp<=0){e.dead=true;score+=e.ship?30:10;burst(e.x,e.y,e.ship?'#fb7185':'#94a3b8');if(score%200<11)lives=Math.min(5,lives+1)}}});else if(Math.hypot(b.x-p.x,b.y-p.y)<22){b.dead=true;if(!p.shield){lives--;burst(p.x,p.y,'#fb7185')}}});
-shots=shots.filter(b=>!b.dead&&b.y>-20);foes=foes.filter(e=>!e.dead);if(!pups.length&&Math.random()<.0015)pups.push({x:R(30,770),y:-15,type:Math.random()<.5?'S':'R'});
-pups.forEach(q=>{q.y+=2;if(Math.hypot(q.x-p.x,q.y-p.y)<25){q.dead=true;if(q.type==='S')p.shield=480;else p.rapid=480;burst(q.x,q.y,'#a78bfa')}});pups=pups.filter(q=>!q.dead&&q.y<H);
-fx.forEach(q=>{q.x+=q.vx;q.y+=q.vy;q.l--});fx=fx.filter(q=>q.l>0);let nw=1+Math.floor(score/150);if(nw>wave)wave=nw;hud();if(lives<=0)end()}
-let pups=[];
-function draw(){x.clearRect(0,0,W,H);let g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0b1536');g.addColorStop(1,'#030713');x.fillStyle=g;x.fillRect(0,0,W,H);stars.forEach(s=>{x.fillStyle=`rgba(200,220,255,${.3+s.s*.2})`;x.fillRect(s.x,s.y,s.s,s.s*2)});
-shots.forEach(b=>{x.fillStyle=b.good?'#a5f3fc':'#fb7185';x.shadowBlur=12;x.shadowColor=x.fillStyle;x.fillRect(b.x-2,b.y-8,4,13);x.shadowBlur=0});
-foes.forEach(e=>{x.save();x.translate(e.x,e.y);x.shadowBlur=14;x.shadowColor=e.ship?'#fb7185':'#94a3b8';x.fillStyle=e.ship?'#fb7185':'#8794aa';x.beginPath();if(e.ship){x.moveTo(0,20);x.lineTo(19,-14);x.lineTo(0,-7);x.lineTo(-19,-14)}else for(let i=0;i<9;i++){let a=i*7/9,r=e.r*(.8+Math.sin(i*7+e.phase)*.18);x.lineTo(Math.cos(a)*r,Math.sin(a)*r)}x.closePath();x.fill();x.restore()});
-pups.forEach(q=>{x.fillStyle='#a78bfa';x.beginPath();x.arc(q.x,q.y,11,0,7);x.fill();x.fillStyle='#21164c';x.font='bold 14px sans-serif';x.textAlign='center';x.fillText(q.type,q.x,q.y+5)});
-fx.forEach(q=>{x.globalAlpha=Math.max(0,q.l/35);x.fillStyle=q.col;x.fillRect(q.x,q.y,3,3)});x.globalAlpha=1;
-x.save();x.translate(p.x,p.y);if(p.shield){x.strokeStyle='#a78bfa';x.lineWidth=2;x.beginPath();x.arc(0,0,30,0,7);x.stroke()}x.shadowBlur=18;x.shadowColor='#67e8f9';x.fillStyle='#67e8f9';x.beginPath();x.moveTo(0,-22);x.lineTo(17,17);x.lineTo(0,10);x.lineTo(-17,17);x.closePath();x.fill();x.fillStyle='#fff';x.beginPath();x.moveTo(0,-12);x.lineTo(5,7);x.lineTo(-5,7);x.fill();x.restore();if(pause&&run){x.fillStyle='white';x.font='bold 38px sans-serif';x.textAlign='center';x.fillText('PAUSED',400,280)}}
-function loop(){if(run&&!pause)update();draw();requestAnimationFrame(loop)}
-$('start').onclick=()=>{pups=[];reset();run=true;pause=false;$('overlay').style.display='none'};window.onkeydown=e=>{if([' ','ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault();keys[e.key]=true;if(e.key.toLowerCase()==='p'&&run)pause=!pause};window.onkeyup=e=>keys[e.key]=false;
-function hold(id,k){let el=$(id);el.onpointerdown=e=>{e.preventDefault();touch[k]=true};['pointerup','pointerleave','pointercancel'].forEach(v=>el.addEventListener(v,()=>touch[k]=false))}hold('left','left');hold('right','right');hold('fire','fire');reset();loop()})();
-</script></body></html>
+<!DOCTYPE html>
+<html lang="en">
+ <head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+  <title>
+   NEBULA STRIKE &mdash; Space Shooter
+  </title>
+  <style>
+   * {
+    box-sizing: border-box;
+}
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: radial-gradient(ellipse at 50% 15%,#17234b 0%,#080d20 45%,#03050d 100%);
+    color: #eaf5ff;
+    font-family: Arial,Helvetica,sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+}
+.wrap {
+    width: min(100%,980px);
+}
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 0 0 14px;
+    gap: 12px;
+}
+.brand {
+    font-size: clamp(18px,3vw,27px);
+    font-weight: 900;
+    letter-spacing: 4px;
+    color: #fff;
+    text-shadow: 0 0 18px #36d9ff;
+}
+.brand span {
+    color: #43eaff;
+}
+.sub {
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: #8da6c8;
+    margin-top: 5px;
+}
+.stats {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.stat {
+    background: #101b35cc;
+    border: 1px solid #263b61;
+    border-radius: 10px;
+    padding: 8px 13px;
+    min-width: 75px;
+    text-align: center;
+}
+.stat small {
+    display: block;
+    color: #8198bd;
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    margin-bottom: 4px;
+}
+.stat b {
+    font-size: 17px;
+    color: #fff;
+}
+.gamebox {
+    position: relative;
+    border: 1px solid #29456f;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 0 45px #1674a533, inset 0 0 30px #18345b55;
+    background: #050a18;
+}
+canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16/10;
+    touch-action: none;
+}
+.overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #030817bd;
+    backdrop-filter: blur(5px);
+    text-align: center;
+    padding: 20px;
+}
+.panel {
+    max-width: 440px;
+}
+.panel h1 {
+    font-size: clamp(27px,5vw,48px);
+    letter-spacing: 4px;
+    margin: 0 0 10px;
+    text-shadow: 0 0 20px #24cfff;
+}
+.panel p {
+    color: #a9bbd8;
+    line-height: 1.6;
+    font-size: 14px;
+}
+.btn {
+    border: 0;
+    border-radius: 9px;
+    padding: 12px 24px;
+    background: linear-gradient(100deg,#17b9e8,#7465ff);
+    color: white;
+    font-weight: 800;
+    letter-spacing: 1px;
+    cursor: pointer;
+    box-shadow: 0 0 22px #26c9ff55;
+}
+.btn:hover {
+    filter: brightness(1.15);
+    transform: translateY(-1px);
+}
+.hudtop {
+    position: absolute;
+    top: 12px;
+    left: 14px;
+    right: 14px;
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+    color: #b9d5ff;
+    font-size: 11px;
+    letter-spacing: 1px;
+}
+.hudtop span {
+    background: #071329aa;
+    padding: 6px 9px;
+    border: 1px solid #20385b;
+    border-radius: 6px;
+}
+.pause {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    background: #10213acc;
+    color: #dff8ff;
+    border: 1px solid #3b628b;
+    border-radius: 7px;
+    padding: 8px 12px;
+    cursor: pointer;
+}
+.bottom {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: center;
+    margin-top: 12px;
+    color: #8095b7;
+    font-size: 11px;
+}
+.bottom strong {
+    color: #bfeaff;
+}
+.touch {
+    display: none;
+    gap: 9px;
+}
+.touch button {
+    width: 52px;
+    height: 45px;
+    border-radius: 10px;
+    background: #13294cdd;
+    color: #dff8ff;
+    border: 1px solid #47729c;
+    font-size: 19px;
+    touch-action: none;
+}
+body {
+    padding: 10px;
+}
+.stats {
+    gap: 5px;
+}
+.stat {
+    min-width: 55px;
+    padding: 7px;
+}
+.stat b {
+    font-size: 14px;
+}
+.stat small {
+    font-size: 8px;
+}
+.bottom {
+    font-size: 10px;
+}
+.touch {
+    display: flex;
+}
+.brand {
+    letter-spacing: 2px;
+}
+  </style>
+ </head>
+ <body>
+  <main class="wrap">
+   <header>
+    <div>
+     <div class="brand">
+      NEBULA
+      <span>
+       STRIKE
+      </span>
+     </div>
+     <div class="sub">
+      DEFEND THE GALAXY &middot; SURVIVE THE WAVES
+     </div>
+    </div>
+    <div class="stats">
+     <div class="stat">
+      <small>
+       SCORE
+      </small>
+      <b id="score">
+       00000
+      </b>
+     </div>
+     <div class="stat">
+      <small>
+       LIVES
+      </small>
+      <b id="lives">
+       &hearts; &hearts; &hearts;
+      </b>
+     </div>
+     <div class="stat">
+      <small>
+       WAVE
+      </small>
+      <b id="wave">
+       01
+      </b>
+     </div>
+    </div>
+   </header>
+   <div class="gamebox">
+    <canvas height="600" id="game" width="960">
+    </canvas>
+    <div class="hudtop">
+     <span>
+      ✦ SECTOR 07
+     </span>
+     <span id="powerLabel">
+      WEAPON: STANDARD
+     </span>
+    </div>
+    <button class="pause" id="pauseBtn">
+     Ⅱ PAUSE
+    </button>
+    <div class="overlay" id="overlay">
+     <div class="panel">
+      <h1 id="headline">
+       NEBULA STRIKE
+      </h1>
+      <p id="message">
+       The galaxy needs you, pilot. Destroy enemy ships, dodge asteroids and collect power-ups to survive.
+      </p>
+      <p>
+       <strong>
+        &larr; &rarr;
+       </strong>
+       Move &nbsp;
+       <strong>
+        SPACE
+       </strong>
+       Fire &nbsp;
+       <strong>
+        P
+       </strong>
+       Pause
+      </p>
+      <button class="btn" id="startBtn">
+       START MISSION
+      </button>
+     </div>
+    </div>
+   </div>
+   <div class="bottom">
+    <div>
+     <strong>
+      KEYBOARD:
+     </strong>
+     Arrow keys / A-D to move &middot; Space to shoot &middot; P to pause
+    </div>
+    <div class="touch">
+     <button data-key="left">
+      ◀
+     </button>
+     <button data-key="fire">
+      ●
+     </button>
+     <button data-key="right">
+      ▶
+     </button>
+    </div>
+   </div>
+  </main>
+  <script>
+   // Canvas setup
+const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
+
+// Game settings
+const W = canvas.width, H = canvas.height;
+const $ = id => document.getElementById(id);
+let state = 'menu', score = 0, lives = 3, wave = 1, frame = 0, spawnTimer = 0, power = 0, rapid = 0, shield = 0, shake = 0;
+let shootCooldown = 0;
+const keys = { left: false, right: false, fire: false };
+let bullets = [], enemies = [], rocks = [], drops = [], particles = [], stars = [];
+for (let i = 0; i < 115; i++)
+    stars.push({ x: Math.random() * W, y: Math.random() * H, z: Math.random() * 2 + 0.4 });
+const player = { x: W / 2, y: H - 75, w: 42, h: 48, speed: 6, inv: 0 };
+
+// Reset the game
+function reset() {
+    score = 0; lives = 3; wave = 1; frame = 0; spawnTimer = 0;
+    power = 0; rapid = 0; shield = 0; shake = 0; shootCooldown = 0;
+    keys.left = false; keys.right = false; keys.fire = false;
+    bullets = []; enemies = []; rocks = []; drops = []; particles = [];
+    player.x = W / 2; player.inv = 100; updateHud();
+}
+
+// Update score, lives and wave display
+function updateHud() { $('score').textContent = String(score).padStart(5, '0'); $('lives').textContent = '♥ '.repeat(lives).trim() || '—'; $('wave').textContent = String(wave).padStart(2, '0'); $('powerLabel').textContent = power ? 'WEAPON: ' + (power === 1 ? 'DOUBLE' : 'TRIPLE') : 'WEAPON: STANDARD'; }
+
+// Create explosion particles
+function particle(x, y, color, n = 8) { for (let i = 0; i < n; i++) {
+    let a = Math.random() * Math.PI * 2, s = Math.random() * 4 + 1;
+    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 30 + Math.random() * 20, max: 50, color, size: Math.random() * 3 + 1 });
+} }
+
+// Player shooting
+function shoot() {
+    const offsets = power === 2 ? [-13, 0, 13] : power === 1 ? [-9, 9] : [0];
+    for (const offset of offsets) {
+        bullets.push({ x: player.x + offset, y: player.y - 25, vy: -13, r: 5 });
+    }
+}
+
+// Spawn enemies and asteroids
+function spawnEnemy() { let type = Math.random() < .25 ? 'fast' : 'normal'; let hp = type === 'fast' ? 1 : 2; enemies.push({ x: 45 + Math.random() * (W - 90), y: -35, w: type === 'fast' ? 31 : 40, h: 34, hp, max: hp, speed: (type === 'fast' ? 2.6 : 1.5) + wave * .16, phase: Math.random() * 6.28, type, fire: 100 + Math.random() * 100 }); }
+function spawnRock() { let r = 15 + Math.random() * 20; rocks.push({ x: r + Math.random() * (W - 2 * r), y: -r, r, vy: 1.3 + Math.random() * 1.5 + wave * .1, rot: Math.random() * 6, spin: (Math.random() - .5) * .06 }); }
+function drop(x, y) { if (Math.random() < .2) {
+    let type = Math.random() < .55 ? 'weapon' : Math.random() < .5 ? 'shield' : 'life';
+    drops.push({ x, y, type, vy: 2.2, spin: 0 });
+} }
+
+// Handle player damage
+function hitPlayer() { if (player.inv > 0 || shield > 0)
+    return; lives--; player.inv = 100; shake = 12; particle(player.x, player.y, '#ff638b', 24); updateHud(); if (lives <= 0) {
+    state = 'over';
+    showOverlay('MISSION FAILED', 'Final score: ' + score + ' · You reached wave ' + wave + '. Ready for another run?', 'TRY AGAIN');
+} }
+function showOverlay(title, msg, button) { $('headline').textContent = title; $('message').textContent = msg; $('startBtn').textContent = button; $('overlay').style.display = 'flex'; }
+function start() { reset(); state = 'playing'; $('overlay').style.display = 'none'; $('pauseBtn').textContent = 'Ⅱ PAUSE'; }
+function pause() { if (state === 'playing') {
+    state = 'paused';
+    showOverlay('PAUSED', 'Take a breather, pilot. Your mission is waiting.', 'RESUME');
+}
+else if (state === 'paused') {
+    state = 'playing';
+    $('overlay').style.display = 'none';
+} }
+$('startBtn').onclick = () => { if (state === 'paused')
+    pause();
+else
+    start(); };
+$('pauseBtn').onclick = pause;
+window.addEventListener('keydown', e => {
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+    if (e.code === 'Space') keys.fire = true;
+    if (e.code === 'KeyP' && !e.repeat) pause();
+});
+window.addEventListener('keyup', e => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+    if (e.code === 'Space') keys.fire = false;
+});
+window.addEventListener('blur', () => {
+    keys.left = false; keys.right = false; keys.fire = false;
+});
+document.querySelectorAll('.touch button').forEach(b => { let k = b.dataset.key; const on = e => { e.preventDefault(); keys[k] = true; }, off = e => { e.preventDefault(); keys[k] = false; }; b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off); });
+
+// Draw player and enemy ships
+function drawShip(x, y, enemy = false) { ctx.save(); ctx.translate(x, y); if (enemy) {
+    ctx.fillStyle = '#ff557f';
+    ctx.shadowColor = '#ff326e';
+    ctx.shadowBlur = 18;
+    ctx.beginPath();
+    ctx.moveTo(0, 20);
+    ctx.lineTo(-21, -13);
+    ctx.lineTo(-8, -8);
+    ctx.lineTo(0, -17);
+    ctx.lineTo(8, -8);
+    ctx.lineTo(21, -13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffd2e0';
+    ctx.fillRect(-3, -3, 6, 7);
+}
+else {
+    ctx.fillStyle = '#42eaff';
+    ctx.shadowColor = '#24cfff';
+    ctx.shadowBlur = 22;
+    ctx.beginPath();
+    ctx.moveTo(0, -27);
+    ctx.lineTo(-22, 20);
+    ctx.lineTo(-7, 14);
+    ctx.lineTo(0, 20);
+    ctx.lineTo(7, 14);
+    ctx.lineTo(22, 20);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#e8fdff';
+    ctx.beginPath();
+    ctx.moveTo(0, -15);
+    ctx.lineTo(-6, 8);
+    ctx.lineTo(6, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffb44b';
+    ctx.shadowColor = '#ff8b35';
+    ctx.beginPath();
+    ctx.moveTo(-7, 17);
+    ctx.lineTo(0, 30 + Math.random() * 8);
+    ctx.lineTo(7, 17);
+    ctx.fill();
+} ctx.restore(); }
+
+// Update game objects and collisions
+function update() {
+    frame++;
+    if (player.inv > 0)
+        player.inv--;
+    if (shield > 0)
+        shield--;
+    if (rapid > 0)
+        rapid--;
+    if (keys.left)
+        player.x -= player.speed;
+    if (keys.right)
+        player.x += player.speed;
+    player.x = Math.max(28, Math.min(W - 28, player.x));
+    // Cooldown-based firing keeps shots steady while Space is held.
+    if (shootCooldown > 0) shootCooldown--;
+    if (keys.fire && shootCooldown <= 0) {
+        shoot();
+        shootCooldown = rapid > 0 ? 5 : 9;
+    }
+    for (let s of stars) {
+        s.y += s.z * (1 + wave * .04);
+        if (s.y > H) {
+            s.y = 0;
+            s.x = Math.random() * W;
+        }
+    }
+    spawnTimer++;
+    if (spawnTimer > Math.max(24, 75 - wave * 3)) {
+        spawnEnemy();
+        if (Math.random() < .65)
+            spawnRock();
+        spawnTimer = 0;
+    }
+    if (frame % 1500 === 0) {
+        wave++;
+        updateHud();
+    }
+    bullets.forEach(b => b.y += b.vy);
+    bullets = bullets.filter(b => b.y > -20);
+    enemies.forEach(e => { e.y += e.speed; e.x += Math.sin(frame * .035 + e.phase) * (e.type === 'fast' ? 2.3 : 1.2); e.fire--; if (e.fire <= 0) {
+        rocks.push({ x: e.x, y: e.y + 18, r: 6, vy: 4, enemyShot: true, rot: 0, spin: 0 });
+        e.fire = 130 + Math.random() * 80;
+    } });
+    rocks.forEach(r => { r.y += r.vy; r.rot += r.spin; });
+    drops.forEach(d => { d.y += d.vy; d.spin += .05; });
+    for (let b of bullets) {
+        for (let e of enemies) {
+            if (e.hp > 0 && Math.hypot(b.x - e.x, b.y - e.y) < 29) {
+                e.hp--;
+                b.y = -50;
+                particle(b.x, b.y, '#ff8caa', 4);
+                if (e.hp <= 0) {
+                    score += e.type === 'fast' ? 150 : 100;
+                    particle(e.x, e.y, '#ff638b', 17);
+                    drop(e.x, e.y);
+                    updateHud();
+                }
+                break;
+            }
+        }
+    }
+    enemies = enemies.filter(e => e.y < H + 50 && e.hp > 0);
+    rocks = rocks.filter(r => r.y < H + 60);
+    bullets = bullets.filter(b => b.y > -10);
+    for (let e of enemies) {
+        if (Math.hypot(player.x - e.x, player.y - e.y) < 31) {
+            e.hp = 0;
+            hitPlayer();
+        }
+    }
+    for (let r of rocks) {
+        if (Math.hypot(player.x - r.x, player.y - r.y) < r.r + 18) {
+            if (!r.enemyShot)
+                r.y = H + 100;
+            hitPlayer();
+        }
+    }
+    for (let d of drops) {
+        if (Math.hypot(player.x - d.x, player.y - d.y) < 28) {
+            if (d.type === 'weapon')
+                power = Math.min(2, power + 1);
+            if (d.type === 'shield')
+                shield = 600;
+            if (d.type === 'life')
+                lives = Math.min(5, lives + 1);
+            score += 50;
+            particle(d.x, d.y, '#7cffd1', 12);
+            d.y = H + 100;
+            updateHud();
+        }
+    }
+    drops = drops.filter(d => d.y < H + 20);
+    particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.vx *= .98; p.vy *= .98; p.life--; });
+    particles = particles.filter(p => p.life > 0);
+    if (shake > 0)
+        shake--;
+}
+
+// Draw everything on the canvas
+function draw() {
+    ctx.save();
+    if (shake)
+        ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+    ctx.fillStyle = '#050a18';
+    ctx.fillRect(0, 0, W, H);
+    for (let s of stars) {
+        ctx.fillStyle = `rgba(155,210,255,${.25 + s.z * .25})`;
+        ctx.fillRect(s.x, s.y, s.z, s.z * 2.2);
+    }
+    // distant nebula glow
+    let g = ctx.createRadialGradient(W * .5, H * .45, 10, W * .5, H * .45, 390);
+    g.addColorStop(0, 'rgba(22,67,130,.13)');
+    g.addColorStop(1, 'rgba(5,10,24,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    bullets.forEach(b => { ctx.fillStyle = '#75f5ff'; ctx.shadowColor = '#42eaff'; ctx.shadowBlur = 15; ctx.fillRect(b.x - 2, b.y - 9, 4, 15); ctx.shadowBlur = 0; });
+    enemies.forEach(e => { drawShip(e.x, e.y, true); ctx.fillStyle = '#351528'; ctx.fillRect(e.x - 18, e.y - 26, 36, 3); ctx.fillStyle = '#ff658a'; ctx.fillRect(e.x - 18, e.y - 26, 36 * (e.hp / e.max), 3); });
+    rocks.forEach(r => { ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.rot); ctx.fillStyle = r.enemyShot ? '#ff9b76' : '#65758e'; ctx.strokeStyle = r.enemyShot ? '#ffd0a8' : '#aab9ce'; ctx.lineWidth = 2; ctx.beginPath(); if (r.enemyShot)
+        ctx.arc(0, 0, r.r, 0, Math.PI * 2);
+    else
+        for (let i = 0; i < 9; i++) {
+            let a = i * Math.PI * 2 / 9, rr = r.r * (.78 + Math.sin(i * 8) * .16);
+            if (i === 0)
+                ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+            else
+                ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        } ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); });
+    drops.forEach(d => { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.spin); ctx.shadowBlur = 16; ctx.shadowColor = d.type === 'weapon' ? '#56eaff' : d.type === 'shield' ? '#a47aff' : '#72ffb5'; ctx.fillStyle = d.type === 'weapon' ? '#36dafa' : d.type === 'shield' ? '#9470ff' : '#50e99b'; ctx.fillRect(-10, -10, 20, 20); ctx.fillStyle = '#fff'; ctx.font = 'bold 13px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(d.type === 'weapon' ? 'W' : d.type === 'shield' ? 'S' : '+', 0, 1); ctx.restore(); });
+    particles.forEach(p => { ctx.globalAlpha = p.life / p.max; ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, p.size, p.size); ctx.globalAlpha = 1; });
+    if (player.inv === 0 || frame % 8 < 4) {
+        drawShip(player.x, player.y);
+        if (shield > 0) {
+            ctx.strokeStyle = '#a98aff';
+            ctx.lineWidth = 3;
+            ctx.shadowColor = '#a98aff';
+            ctx.shadowBlur = 18;
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, 34, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+        }
+    }
+    ctx.restore();
+    if (state === 'menu' || state === 'paused' || state === 'over') { /* overlay handles menu */ }
+}
+
+// Main animation loop
+function loop() { if (state === 'playing')
+    update(); draw(); requestAnimationFrame(loop); }
+loop();
+  </script>
+ </body>
+</html>
+
